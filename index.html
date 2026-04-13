@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Arbeitszeiterfassung</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+:root{--bg:#f5f4f0;--surface:#fff;--surface2:#f0ede8;--border:#e0dbd3;--border2:#ccc8c0;--text:#1a1916;--text2:#6b6860;--text3:#9e9b96;--c-insp:#1a4fa8;--c-insp-bg:#eaf0fb;--c-insp-bd:#b5ccf0;--c-sosu:#1e7a4a;--c-sosu-bg:#e6f5ed;--c-sosu-bd:#a8dbbf;--c-kund:#b05a00;--c-kund-bg:#fdf0e0;--c-kund-bd:#f0cfa0;--c-buero:#5b38c0;--c-buero-bg:#f0ecff;--c-buero-bd:#c8b8f0;--c-pause:#6b6860;--c-pause-bg:#f0ede8;--c-pause-bd:#ccc8c0;--radius:10px;--radius-lg:14px;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;}
+.layout{display:grid;grid-template-columns:240px 1fr;grid-template-rows:56px 1fr;min-height:100vh;}
+.hdr{grid-column:1/-1;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:12px;}
+.hdr-logo{font-weight:600;font-size:15px;letter-spacing:-.02em;}
+.hdr-logo span{color:var(--text3);font-weight:400;}
+.hdr-clock{margin-left:auto;font-family:'DM Mono',monospace;font-size:13px;color:var(--text2);}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:16px 0;display:flex;flex-direction:column;gap:1px;}
+.nav-sec{font-size:10px;font-weight:600;letter-spacing:.08em;color:var(--text3);padding:14px 18px 5px;text-transform:uppercase;}
+.nav-btn{display:flex;align-items:center;gap:10px;padding:9px 18px;font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;border:none;background:none;width:100%;text-align:left;transition:all .12s;}
+.nav-btn:hover{background:var(--surface2);color:var(--text);}
+.nav-btn.active{background:var(--bg);color:var(--text);}
+.nav-ico{width:16px;height:16px;flex-shrink:0;opacity:.55;}
+.nav-btn.active .nav-ico{opacity:1;}
+.main{padding:24px;overflow-y:auto;max-height:calc(100vh - 56px);}
+.panel{display:none;}.panel.active{display:block;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:14px;}
+.card-ttl{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);margin-bottom:14px;}
+/* STEMPELUHR */
+.stpl-clock{text-align:center;padding:18px 0 14px;}
+.stpl-time{font-size:48px;font-weight:600;font-family:'DM Mono',monospace;color:var(--text);letter-spacing:-.03em;line-height:1;}
+.stpl-date{font-size:12px;color:var(--text3);margin-top:5px;}
+.status-bar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:var(--radius);border:1px solid var(--border);margin-bottom:16px;background:var(--surface2);min-height:54px;}
+.status-bar.st-work{background:#e8f5ef;border-color:#a8dbbf;}
+.status-bar.st-pause{background:#fdf0e0;border-color:#f0cfa0;}
+.sdot{width:9px;height:9px;border-radius:50%;flex-shrink:0;background:var(--border2);}
+.status-bar.st-work .sdot{background:#1e7a4a;animation:blink 1.4s ease-in-out infinite;}
+.status-bar.st-pause .sdot{background:#b05a00;animation:blink 1.4s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.sinfo{flex:1;}
+.smain{font-size:13px;font-weight:500;color:var(--text);}
+.ssub2{font-size:11px;color:var(--text2);font-family:'DM Mono',monospace;margin-top:2px;}
+.selapsed{font-size:20px;font-weight:600;font-family:'DM Mono',monospace;color:var(--text2);}
+.status-bar.st-work .selapsed{color:#1e7a4a;}
+.status-bar.st-pause .selapsed{color:#b05a00;}
+.type-lbl{font-size:11px;color:var(--text3);font-weight:500;margin-bottom:7px;}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+.tchip{padding:6px 13px;border-radius:20px;border:1px solid var(--border);background:var(--surface);font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;transition:all .12s;display:flex;align-items:center;gap:6px;}
+.tchip .cdot{width:7px;height:7px;border-radius:50%;background:var(--border2);}
+.tchip.on-inspektion{background:var(--c-insp-bg);border-color:var(--c-insp);color:var(--c-insp);}
+.tchip.on-inspektion .cdot{background:var(--c-insp);}
+.tchip.on-sosu{background:var(--c-sosu-bg);border-color:var(--c-sosu);color:var(--c-sosu);}
+.tchip.on-sosu .cdot{background:var(--c-sosu);}
+.tchip.on-kundentermin{background:var(--c-kund-bg);border-color:var(--c-kund);color:var(--c-kund);}
+.tchip.on-kundentermin .cdot{background:var(--c-kund);}
+.tchip.on-buero{background:var(--c-buero-bg);border-color:var(--c-buero);color:var(--c-buero);}
+.tchip.on-buero .cdot{background:var(--c-buero);}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.fl{font-size:11px;color:var(--text3);margin-bottom:4px;font-weight:500;}
+.stpl-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:8px;}
+.stpl-btn{padding:13px 8px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--text2);transition:all .15s;}
+.stpl-btn:hover:not(:disabled){transform:translateY(-1px);}
+.stpl-btn:disabled{opacity:.35;cursor:not-allowed;transform:none!important;}
+.stpl-ico{font-size:18px;line-height:1;}
+.stpl-btn.kommen:not(:disabled){background:#e8f5ef;border-color:#a8dbbf;color:#1e7a4a;}
+.stpl-btn.pause-btn:not(:disabled){background:#fdf0e0;border-color:#f0cfa0;color:#b05a00;}
+.stpl-btn.gehen:not(:disabled){background:#fdf0ef;border-color:#f5c0bc;color:#c0392b;}
+.stpl-hint{font-size:11px;color:var(--text3);text-align:center;}
+/* manual chips */
+.mchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:13px;}
+.mchip{padding:7px 13px;border-radius:20px;border:1px solid var(--border);background:var(--surface);font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;transition:all .12s;display:flex;align-items:center;gap:6px;}
+.mchip .cdot{width:7px;height:7px;border-radius:50%;background:var(--border2);}
+.mchip.on-inspektion{background:var(--c-insp-bg);border-color:var(--c-insp);color:var(--c-insp);}
+.mchip.on-inspektion .cdot{background:var(--c-insp);}
+.mchip.on-sosu{background:var(--c-sosu-bg);border-color:var(--c-sosu);color:var(--c-sosu);}
+.mchip.on-sosu .cdot{background:var(--c-sosu);}
+.mchip.on-kundentermin{background:var(--c-kund-bg);border-color:var(--c-kund);color:var(--c-kund);}
+.mchip.on-kundentermin .cdot{background:var(--c-kund);}
+.mchip.on-buero{background:var(--c-buero-bg);border-color:var(--c-buero);color:var(--c-buero);}
+.mchip.on-buero .cdot{background:var(--c-buero);}
+.mchip.on-pause{background:var(--c-pause-bg);border-color:var(--c-pause);color:var(--c-pause);}
+.mchip.on-pause .cdot{background:var(--c-pause);}
+.abadge{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:var(--radius);margin-bottom:13px;border:1px solid transparent;font-size:13px;font-weight:500;}
+.abadge .ab-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.abadge .ab-sub{margin-left:auto;font-size:11px;font-weight:400;opacity:.7;}
+.ab-inspektion{background:var(--c-insp-bg);border-color:var(--c-insp-bd);color:var(--c-insp);}
+.ab-sosu{background:var(--c-sosu-bg);border-color:var(--c-sosu-bd);color:var(--c-sosu);}
+.ab-kundentermin{background:var(--c-kund-bg);border-color:var(--c-kund-bd);color:var(--c-kund);}
+.ab-buero{background:var(--c-buero-bg);border-color:var(--c-buero-bd);color:var(--c-buero);}
+.ab-pause{background:var(--c-pause-bg);border-color:var(--c-pause-bd);color:var(--c-pause);}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px;}
+.fld{margin-bottom:10px;}
+input[type=date],input[type=time],input[type=text],textarea,select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);font-size:13px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;transition:border-color .12s;}
+input:focus,textarea:focus,select:focus{border-color:var(--border2);background:#fff;}
+textarea{resize:vertical;min-height:50px;}
+.btn-add{width:100%;padding:11px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--text);color:#fff;font-size:14px;font-weight:500;font-family:'DM Sans',sans-serif;cursor:pointer;transition:opacity .12s;}
+.btn-add:hover{opacity:.85;}
+.btn-save{padding:7px 15px;border-radius:var(--radius);border:1px solid var(--text);background:var(--text);color:#fff;font-size:12px;font-weight:500;font-family:'DM Sans',sans-serif;cursor:pointer;}
+.btn-cancel{padding:7px 12px;border-radius:var(--radius);border:none;background:transparent;color:var(--text3);font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer;}
+.btn-out{padding:8px 13px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:13px;font-weight:500;font-family:'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .12s;}
+.btn-out:hover{border-color:var(--border2);color:var(--text);}
+.entry{border:1px solid var(--border);border-radius:var(--radius);margin-bottom:5px;background:var(--surface);overflow:hidden;}
+.entry-row{display:flex;align-items:center;gap:10px;padding:9px 13px;}
+.edot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.ebody{flex:1;min-width:0;}
+.emain{font-size:13px;font-weight:500;color:var(--text);}
+.emeta{font-size:11px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'DM Mono',monospace;}
+.edur{font-size:12px;font-weight:500;color:var(--text2);flex-shrink:0;font-family:'DM Mono',monospace;min-width:50px;text-align:right;}
+.ico-btn{background:none;border:none;cursor:pointer;padding:4px 6px;border-radius:5px;color:var(--text3);font-size:13px;transition:all .1s;line-height:1;}
+.ico-btn:hover{background:var(--bg);color:var(--text);}
+.ico-btn.del:hover{color:#c0392b;}
+.edit-panel{display:none;border-top:1px solid var(--border);padding:13px;background:var(--surface2);}
+.edit-panel.open{display:block;}
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+.scard{background:var(--surface2);border-radius:var(--radius);padding:13px;}
+.slbl{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin-bottom:4px;display:flex;align-items:center;gap:5px;}
+.sval{font-size:20px;font-weight:600;color:var(--text);font-family:'DM Mono',monospace;letter-spacing:-.02em;}
+.ssub{font-size:11px;color:var(--text3);margin-top:2px;}
+.tl-bar{height:10px;border-radius:5px;background:var(--surface2);overflow:hidden;display:flex;gap:2px;}
+.tl-seg{height:100%;border-radius:3px;}
+.tl-leg{display:flex;flex-wrap:wrap;gap:9px;margin-top:7px;}
+.tl-li{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text3);}
+.mnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.mnav button{background:none;border:1px solid var(--border);border-radius:var(--radius);padding:6px 13px;cursor:pointer;font-size:13px;color:var(--text);}
+.mnav button:hover{background:var(--surface2);}
+.mtitle{font-size:16px;font-weight:600;letter-spacing:-.01em;}
+.dgrp{margin-bottom:10px;}
+.dhdr{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);margin-bottom:6px;}
+.dlbl{font-size:12px;font-weight:600;color:var(--text2);}
+.dnet{font-size:12px;font-weight:500;color:var(--text);font-family:'DM Mono',monospace;}
+.brow{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.blbl{font-size:12px;color:var(--text2);width:94px;flex-shrink:0;}
+.btrack{flex:1;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;}
+.bfill{height:100%;border-radius:4px;}
+.bval{font-size:12px;font-weight:500;color:var(--text);width:54px;text-align:right;flex-shrink:0;font-family:'DM Mono',monospace;}
+.ltoolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+.lsearch{max-width:250px;padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);font-size:13px;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;outline:none;width:100%;}
+.lsearch:focus{border-color:var(--border2);background:#fff;}
+.fchips{display:flex;gap:5px;flex-wrap:wrap;}
+.fchip{padding:4px 10px;border-radius:20px;border:1px solid var(--border);background:var(--surface);font-size:11px;font-weight:500;color:var(--text2);cursor:pointer;}
+.fchip.fc-all{background:var(--text);color:#fff;border-color:var(--text);}
+.fchip.fc-on-inspektion{background:var(--c-insp-bg);border-color:var(--c-insp);color:var(--c-insp);}
+.fchip.fc-on-sosu{background:var(--c-sosu-bg);border-color:var(--c-sosu);color:var(--c-sosu);}
+.fchip.fc-on-kundentermin{background:var(--c-kund-bg);border-color:var(--c-kund);color:var(--c-kund);}
+.fchip.fc-on-buero{background:var(--c-buero-bg);border-color:var(--c-buero);color:var(--c-buero);}
+.fchip.fc-on-pause{background:var(--c-pause-bg);border-color:var(--c-pause);color:var(--c-pause);}
+.lcnt{font-size:11px;color:var(--text3);white-space:nowrap;}
+.twrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;}
+.tscroll{overflow-x:auto;}
+.ltbl{width:100%;border-collapse:collapse;font-size:13px;}
+.ltbl th{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);white-space:nowrap;}
+.ltbl td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.ltbl tr:last-child td{border-bottom:none;}
+.ltbl tbody tr:hover{background:var(--surface2);}
+.mono{font-family:'DM Mono',monospace;font-size:12px;}
+.tbadge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:500;white-space:nowrap;}
+.expbar{display:flex;gap:8px;margin-bottom:14px;}
+.sec-hd{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);margin:14px 0 7px;}
+.empty{text-align:center;padding:2rem 0;font-size:13px;color:var(--text3);}
+@media(max-width:680px){.layout{grid-template-columns:1fr;grid-template-rows:56px auto 1fr;}.sidebar{grid-row:2;flex-direction:row;overflow-x:auto;padding:0;border-right:none;border-bottom:1px solid var(--border);}.nav-sec{display:none;}.nav-btn{white-space:nowrap;}.main{grid-row:3;padding:14px;}.sgrid{grid-template-columns:1fr 1fr;}.g3{grid-template-columns:1fr 1fr;}}
+</style>
+</head>
+<body>
+<div class="layout">
+<header class="hdr">
+  <div class="hdr-logo">Arbeitszeit<span>erfassung</span></div>
+  <div class="hdr-clock" id="hdr-clock"></div>
+</header>
+<nav class="sidebar">
+  <div class="nav-sec">Live</div>
+  <button class="nav-btn active" onclick="showPanel('stempel',this)">
+    <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg>Stempeluhr</button>
+  <div class="nav-sec">Manuell</div>
+  <button class="nav-btn" onclick="showPanel('erfassen',this)">
+    <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 8h6M8 5v6"/></svg>Neuer Eintrag</button>
+  <div class="nav-sec">Übersichten</div>
+  <button class="nav-btn" onclick="showPanel('tag',this)">
+    <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="14" height="11" rx="2"/><path d="M5 1v4M11 1v4M1 7h14"/></svg>Tag</button>
+  <button class="nav-btn" onclick="showPanel('monat',this)">
+    <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="14" height="11" rx="2"/><path d="M5 1v4M11 1v4M1 7h14M4 11h2M7 11h2M4 13.5h2"/></svg>Monat</button>
+  <button class="nav-btn" onclick="showPanel('liste',this)">
+    <svg class="nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h10M3 8h10M3 12h6"/></svg>Alle Einträge</button>
+</nav>
+<main class="main">
+
+<!-- STEMPELUHR -->
+<div id="panel-stempel" class="panel active">
+  <div class="card">
+    <div class="stpl-clock">
+      <div class="stpl-time" id="stpl-time">--:--:--</div>
+      <div class="stpl-date" id="stpl-date2"></div>
+    </div>
+    <div class="status-bar" id="status-bar">
+      <span class="sdot"></span>
+      <div class="sinfo">
+        <div class="smain" id="smain">Nicht eingestempelt</div>
+        <div class="ssub2" id="ssub">Tätigkeitstyp wählen und Kommen drücken</div>
+      </div>
+      <div class="selapsed" id="selapsed"></div>
+    </div>
+    <div id="type-section">
+      <div class="type-lbl">Tätigkeitstyp</div>
+      <div class="tchips">
+        <button class="tchip on-inspektion" onclick="setStType('inspektion',this)"><span class="cdot"></span>Inspektion</button>
+        <button class="tchip" onclick="setStType('sosu',this)"><span class="cdot"></span>SoSu</button>
+        <button class="tchip" onclick="setStType('kundentermin',this)"><span class="cdot"></span>Kundentermin</button>
+        <button class="tchip" onclick="setStType('buero',this)"><span class="cdot"></span>Büro</button>
+      </div>
+      <div class="g2" style="margin-bottom:14px">
+        <div><div class="fl">Kunde / Firma</div><input type="text" id="st-client" placeholder="z. B. Meier AG"/></div>
+        <div><div class="fl">Ort</div><input type="text" id="st-loc" placeholder="z. B. Dietikon"/></div>
+      </div>
+    </div>
+    <div class="stpl-btns">
+      <button class="stpl-btn kommen" id="btn-kommen" onclick="doKommen()"><span class="stpl-ico">&#9654;</span>Kommen</button>
+      <button class="stpl-btn pause-btn" id="btn-pause" onclick="doPause()" disabled><span class="stpl-ico">&#9646;&#9646;</span><span id="pause-lbl">Pause</span></button>
+      <button class="stpl-btn gehen" id="btn-gehen" onclick="doGehen()" disabled><span class="stpl-ico">&#9632;</span>Gehen</button>
+    </div>
+    <div class="stpl-hint" id="stpl-hint">Tätigkeit wählen, dann Kommen drücken</div>
+  </div>
+  <div class="sec-hd">Heute</div>
+  <div id="stpl-today"><p class="empty">Noch keine Einträge heute</p></div>
+</div>
+
+<!-- MANUELL -->
+<div id="panel-erfassen" class="panel">
+  <div class="card">
+    <div class="card-ttl">Tätigkeitstyp</div>
+    <div class="mchips">
+      <button class="mchip on-inspektion" onclick="setMType('inspektion',this)"><span class="cdot"></span>Inspektion</button>
+      <button class="mchip" onclick="setMType('sosu',this)"><span class="cdot"></span>SoSu</button>
+      <button class="mchip" onclick="setMType('kundentermin',this)"><span class="cdot"></span>Kundentermin</button>
+      <button class="mchip" onclick="setMType('buero',this)"><span class="cdot"></span>Büro</button>
+      <button class="mchip" onclick="setMType('pause',this)"><span class="cdot"></span>Pause</button>
+    </div>
+    <div id="m-badge" class="abadge ab-inspektion">
+      <span class="ab-dot" style="background:var(--c-insp)"></span>
+      <span id="m-badge-lbl">Inspektion ausgewählt</span>
+      <span class="ab-sub" id="m-badge-sub">Regalprüfung vor Ort</span>
+    </div>
+    <div class="g3">
+      <div><div class="fl">Datum</div><input type="date" id="f-date"/></div>
+      <div><div class="fl">Von</div><input type="time" id="f-from"/></div>
+      <div><div class="fl">Bis</div><input type="time" id="f-to"/></div>
+    </div>
+    <div id="m-work-fields">
+      <div class="g2">
+        <div><div class="fl">Kunde / Firma</div><input type="text" id="f-client" placeholder="z. B. Meier AG"/></div>
+        <div><div class="fl">Ort</div><input type="text" id="f-loc" placeholder="z. B. Dietikon"/></div>
+      </div>
+      <div class="fld"><div class="fl">Notiz</div><textarea id="f-note" placeholder="z. B. Angebot besprochen…"></textarea></div>
+    </div>
+  </div>
+  <button class="btn-add" onclick="addManual()">+ Eintrag hinzufügen</button>
+  <div class="sec-hd">Heutige Einträge</div>
+  <div id="today-list"><p class="empty">Noch keine Einträge</p></div>
+</div>
+
+<!-- TAG -->
+<div id="panel-tag" class="panel">
+  <div class="card"><div class="card-ttl">Datum</div><input type="date" id="ov-date" onchange="renderDay()"/></div>
+  <div id="day-content"></div>
+</div>
+
+<!-- MONAT -->
+<div id="panel-monat" class="panel">
+  <div class="mnav">
+    <button onclick="chMonth(-1)">&#8592;</button>
+    <span class="mtitle" id="mtitle"></span>
+    <button onclick="chMonth(1)">&#8594;</button>
+  </div>
+  <div id="month-content"></div>
+</div>
+
+<!-- ALLE EINTRAEGE -->
+<div id="panel-liste" class="panel">
+  <div class="ltoolbar">
+    <input type="text" class="lsearch" id="lsearch" placeholder="Suchen…" oninput="renderList()"/>
+    <div class="fchips" id="fchips"></div>
+    <span class="lcnt" id="lcnt"></span>
+  </div>
+  <div class="expbar">
+    <button class="btn-out" onclick="doCSV('all','')"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="11" height="11" rx="2"/><path d="M3.5 6.5h6M3.5 4h6M3.5 9h4"/></svg>CSV exportieren</button>
+    <button class="btn-out" onclick="doPrint('all','')"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="1" width="9" height="5" rx="1"/><path d="M2 6H1a1 1 0 00-1 1v4h13V7a1 1 0 00-1-1H11"/><rect x="3" y="8" width="7" height="4" rx="1"/></svg>Drucken / PDF</button>
+  </div>
+  <div class="twrap"><div class="tscroll">
+    <table class="ltbl">
+      <thead><tr><th>Datum</th><th>Typ</th><th>Von</th><th>Bis</th><th>Dauer</th><th>Kunde</th><th>Ort</th><th>Notiz</th><th></th></tr></thead>
+      <tbody id="ltbody"></tbody>
+    </table>
+  </div></div>
+  <div id="lempty" class="empty" style="display:none">Keine Einträge gefunden</div>
+</div>
+
+</main>
+</div>
+<script>
+const T={inspektion:{label:'Inspektion',sub:'Regalprüfung vor Ort',dot:'#1a4fa8',bg:'#eaf0fb',bd:'#b5ccf0',cls:'on-inspektion',abc:'ab-inspektion'},sosu:{label:'SoSu',sub:'Sondersuche / Auftrag',dot:'#1e7a4a',bg:'#e6f5ed',bd:'#a8dbbf',cls:'on-sosu',abc:'ab-sosu'},kundentermin:{label:'Kundentermin',sub:'Besuch / Meeting',dot:'#b05a00',bg:'#fdf0e0',bd:'#f0cfa0',cls:'on-kundentermin',abc:'ab-kundentermin'},buero:{label:'Büro',sub:'Homeoffice / Bürotag',dot:'#5b38c0',bg:'#f0ecff',bd:'#c8b8f0',cls:'on-buero',abc:'ab-buero'},pause:{label:'Pause',sub:'Wird von Arbeitszeit abgezogen',dot:'#6b6860',bg:'#f0ede8',bd:'#ccc8c0',cls:'on-pause',abc:'ab-pause'}};
+function loadE(){try{return JSON.parse(localStorage.getItem('az3_entries')||'[]');}catch(e){return[];}}
+function saveE(){try{localStorage.setItem('az3_entries',JSON.stringify(entries));}catch(e){}}
+function loadS(){try{return JSON.parse(localStorage.getItem('az3_sess')||'null');}catch(e){return null;}}
+function saveS(s){try{if(s)localStorage.setItem('az3_sess',JSON.stringify(s));else localStorage.removeItem('az3_sess');}catch(e){}}
+let entries=loadE();
+let sess=loadS();
+let mType='inspektion',stType='inspektion',curMonth=new Date(),editId=null,listFilter='all';
+const todayStr=new Date().toISOString().slice(0,10);
+document.getElementById('f-date').value=todayStr;
+document.getElementById('ov-date').value=todayStr;
+updateMTitle();renderFChips();renderTodayManual();renderStplToday();startTick();
+if(sess)updateStempelUI();
+
+function startTick(){
+  setInterval(()=>{
+    const now=new Date();
+    const ts=now.toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const ds=now.toLocaleDateString('de-CH',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+    document.getElementById('hdr-clock').textContent=ts+' · '+ds;
+    document.getElementById('stpl-time').textContent=ts;
+    document.getElementById('stpl-date2').textContent=ds;
+    if(sess)tickElapsed();
+  },1000);
+  const now=new Date();
+  document.getElementById('stpl-time').textContent=now.toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('stpl-date2').textContent=now.toLocaleDateString('de-CH',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+}
+function tickElapsed(){
+  if(!sess)return;
+  const ms=sess.state==='working'?Date.now()-sess.startTs:Date.now()-sess.pauseStartTs;
+  document.getElementById('selapsed').textContent=fmtMs(Math.max(0,ms));
+}
+function toMins(t){const[h,m]=t.split(':').map(Number);return h*60+m;}
+function nowTime(){return new Date().toTimeString().slice(0,5);}
+function nowDate(){return new Date().toISOString().slice(0,10);}
+function pad2(n){return String(Math.floor(n)).padStart(2,'0');}
+function fmtMs(ms){const s=Math.floor(ms/1000);return pad2(Math.floor(s/3600))+':'+pad2((s%3600)/60)+':'+pad2(s%60);}
+function fmtDur(m){if(m<=0)return'0 min';const h=Math.floor(m/60),mm=m%60;return h>0?(mm>0?h+'h '+mm+'min':h+'h'):mm+'min';}
+function fmtDate(d){if(!d)return'';return new Date(d+'T00:00:00').toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit',year:'numeric'});}
+function fmtDateS(d){if(!d)return'';return new Date(d+'T00:00:00').toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'});}
+function fmtDateL(d){if(!d)return'';return new Date(d+'T00:00:00').toLocaleDateString('de-CH',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});}
+
+function setStType(type,el){stType=type;document.querySelectorAll('.tchips .tchip').forEach(c=>c.className='tchip');el.className='tchip '+T[type].cls;}
+
+function doKommen(){
+  const now=new Date();
+  sess={state:'working',type:stType,startTs:now.getTime(),pauseStartTs:null,date:nowDate(),startTime:nowTime(),client:document.getElementById('st-client').value.trim(),loc:document.getElementById('st-loc').value.trim()};
+  saveS(sess);updateStempelUI();renderStplToday();
+}
+
+function doPause(){
+  if(!sess)return;
+  if(sess.state==='working'){
+    // Save current work segment
+    const toTime=nowTime();
+    const dur=toMins(toTime)-toMins(sess.startTime);
+    if(dur>0){entries.push({id:Date.now(),type:sess.type,date:sess.date,from:sess.startTime,to:toTime,dur,client:sess.client,loc:sess.loc,note:'',stamped:true});entries.sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));saveE();}
+    sess.state='pause';sess.pauseStartTs=Date.now();saveS(sess);
+    updateStempelUI();renderStplToday();renderTodayManual();
+  } else if(sess.state==='pause'){
+    // Save pause segment
+    const pauseFrom=new Date(sess.pauseStartTs).toTimeString().slice(0,5);
+    const pauseTo=nowTime();
+    const pdur=toMins(pauseTo)-toMins(pauseFrom);
+    if(pdur>0){entries.push({id:Date.now(),type:'pause',date:sess.date,from:pauseFrom,to:pauseTo,dur:pdur,client:'',loc:'',note:'',stamped:true});entries.sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));saveE();}
+    sess.state='working';sess.startTime=pauseTo;sess.startTs=Date.now();sess.pauseStartTs=null;saveS(sess);
+    updateStempelUI();renderStplToday();renderTodayManual();
+  }
+}
+
+function doGehen(){
+  if(!sess)return;
+  if(sess.state==='pause'){
+    const pauseFrom=new Date(sess.pauseStartTs).toTimeString().slice(0,5);
+    const pauseTo=nowTime();
+    const pdur=toMins(pauseTo)-toMins(pauseFrom);
+    if(pdur>0)entries.push({id:Date.now()-1,type:'pause',date:sess.date,from:pauseFrom,to:pauseTo,dur:pdur,client:'',loc:'',note:'',stamped:true});
+    sess.state='working';sess.startTime=pauseTo;sess.startTs=Date.now();
+  }
+  const toTime=nowTime();
+  const dur=toMins(toTime)-toMins(sess.startTime);
+  if(dur>0)entries.push({id:Date.now(),type:sess.type,date:sess.date,from:sess.startTime,to:toTime,dur,client:sess.client,loc:sess.loc,note:'',stamped:true});
+  entries.sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));saveE();
+  sess=null;saveS(null);updateStempelUI();renderStplToday();renderTodayManual();
+}
+
+function updateStempelUI(){
+  const k=document.getElementById('btn-kommen');
+  const p=document.getElementById('btn-pause');
+  const g=document.getElementById('btn-gehen');
+  const ts=document.getElementById('type-section');
+  const sb=document.getElementById('status-bar');
+  if(!sess){
+    k.disabled=false;p.disabled=true;g.disabled=true;
+    ts.style.display='';sb.className='status-bar';
+    document.getElementById('smain').textContent='Nicht eingestempelt';
+    document.getElementById('ssub').textContent='Tätigkeitstyp wählen und Kommen drücken';
+    document.getElementById('selapsed').textContent='';
+    document.getElementById('stpl-hint').textContent='Tätigkeit wählen, dann Kommen drücken';
+    document.getElementById('pause-lbl').textContent='Pause';
+    return;
+  }
+  ts.style.display='none';k.disabled=true;p.disabled=false;g.disabled=false;
+  if(sess.state==='working'){
+    sb.className='status-bar st-work';
+    document.getElementById('smain').textContent=T[sess.type].label+(sess.client?' · '+sess.client:'')+' — läuft';
+    document.getElementById('ssub').textContent='Gestartet '+sess.startTime+(sess.loc?' · '+sess.loc:'');
+    document.getElementById('stpl-hint').textContent='Pause = Pause starten · Gehen = Ausstechen';
+    document.getElementById('pause-lbl').textContent='Pause';
+  } else {
+    sb.className='status-bar st-pause';
+    document.getElementById('smain').textContent='Pause läuft';
+    document.getElementById('ssub').textContent='Pausiert seit '+new Date(sess.pauseStartTs).toTimeString().slice(0,5);
+    document.getElementById('stpl-hint').textContent='Pause nochmal drücken = Weiterarbeiten · Gehen = Ausstechen';
+    document.getElementById('pause-lbl').textContent='Weiter';
+  }
+}
+
+function renderStplToday(){
+  const d=nowDate();const list=entries.filter(e=>e.date===d);
+  const el=document.getElementById('stpl-today');
+  el.innerHTML=list.length?list.map(e=>eHTML(e,true)).join(''):'<p class="empty">Noch keine Einträge heute</p>';
+}
+
+function setMType(type,el){
+  mType=type;const t=T[type];
+  document.querySelectorAll('.mchips .mchip').forEach(c=>c.className='mchip');
+  el.className='mchip '+t.cls;
+  const b=document.getElementById('m-badge');b.className='abadge '+t.abc;
+  b.querySelector('.ab-dot').style.background=t.dot;
+  document.getElementById('m-badge-lbl').textContent=t.label+' ausgewählt';
+  document.getElementById('m-badge-sub').textContent=t.sub;
+  document.getElementById('m-work-fields').style.display=type==='pause'?'none':'';
+}
+
+function addManual(){
+  const date=document.getElementById('f-date').value;
+  const from=document.getElementById('f-from').value;
+  const to=document.getElementById('f-to').value;
+  if(!date||!from||!to){alert('Bitte Datum, Von und Bis ausfüllen.');return;}
+  const dur=toMins(to)-toMins(from);
+  if(dur<=0){alert('Endzeit muss nach Startzeit liegen.');return;}
+  entries.push({id:Date.now(),type:mType,date,from,to,dur,client:document.getElementById('f-client').value.trim(),loc:document.getElementById('f-loc').value.trim(),note:document.getElementById('f-note').value.trim()});
+  entries.sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));saveE();
+  ['f-from','f-to','f-client','f-loc','f-note'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  renderTodayManual();renderStplToday();
+}
+
+function delEntry(id){if(!confirm('Eintrag löschen?'))return;entries=entries.filter(e=>e.id!==id);saveE();editId=null;renderTodayManual();renderStplToday();renderList();}
+function toggleEdit(id){editId=editId===id?null:id;renderTodayManual();renderStplToday();renderList();}
+function saveEdit(id){
+  const e=entries.find(x=>x.id===id);if(!e)return;
+  const type=document.getElementById('etype-'+id).value;
+  const date=document.getElementById('edate-'+id).value;
+  const from=document.getElementById('efrom-'+id).value;
+  const to=document.getElementById('eto-'+id).value;
+  if(!date||!from||!to){alert('Bitte alle Felder ausfüllen.');return;}
+  const dur=toMins(to)-toMins(from);if(dur<=0){alert('Endzeit muss nach Startzeit liegen.');return;}
+  e.type=type;e.date=date;e.from=from;e.to=to;e.dur=dur;
+  const ec=document.getElementById('eclient-'+id),el2=document.getElementById('eloc-'+id),en=document.getElementById('enote-'+id);
+  if(ec)e.client=ec.value.trim();if(el2)e.loc=el2.value.trim();if(en)e.note=en.value.trim();
+  entries.sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));saveE();editId=null;
+  renderTodayManual();renderStplToday();renderList();
+}
+function cancelEdit(){editId=null;renderTodayManual();renderStplToday();renderList();}
+
+function renderTodayManual(){
+  const d=document.getElementById('f-date').value;const list=entries.filter(e=>e.date===d);
+  document.getElementById('today-list').innerHTML=list.length?list.map(e=>eHTML(e,true)).join(''):'<p class="empty">Noch keine Einträge</p>';
+}
+
+function eHTML(e,editable){
+  const t=T[e.type];
+  const main=e.type==='pause'?'Pause':(t.label+(e.client?' · '+e.client:''));
+  const meta=[e.from+'–'+e.to,e.loc,e.note].filter(Boolean).join(' · ');
+  const stmp=e.stamped?'<span style="font-size:10px;color:var(--text3);margin-left:5px;font-family:DM Mono,monospace">⏱</span>':'';
+  const isOpen=editId===e.id;
+  const typeOpts=Object.entries(T).map(([k,v])=>`<option value="${k}"${k===e.type?' selected':''}>${v.label}</option>`).join('');
+  const editPan=editable?`<div class="edit-panel${isOpen?' open':''}">
+    <div class="fl" style="margin-bottom:5px">Typ</div>
+    <select id="etype-${e.id}" style="margin-bottom:10px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:13px;color:var(--text);width:100%">${typeOpts}</select>
+    <div class="g3" style="margin-bottom:8px">
+      <div><div class="fl">Datum</div><input type="date" id="edate-${e.id}" value="${e.date}"/></div>
+      <div><div class="fl">Von</div><input type="time" id="efrom-${e.id}" value="${e.from}"/></div>
+      <div><div class="fl">Bis</div><input type="time" id="eto-${e.id}" value="${e.to}"/></div>
+    </div>
+    ${e.type!=='pause'?`<div class="g2" style="margin-bottom:8px">
+      <div><div class="fl">Kunde</div><input type="text" id="eclient-${e.id}" value="${e.client}" placeholder="—"/></div>
+      <div><div class="fl">Ort</div><input type="text" id="eloc-${e.id}" value="${e.loc}" placeholder="—"/></div>
+    </div><div><div class="fl">Notiz</div><textarea id="enote-${e.id}">${e.note}</textarea></div>`:''}
+    <div style="display:flex;gap:7px;margin-top:9px">
+      <button class="btn-save" onclick="saveEdit(${e.id})">Speichern</button>
+      <button class="btn-cancel" onclick="cancelEdit()">Abbrechen</button>
+    </div>
+  </div>`:'';
+  return `<div class="entry"><div class="entry-row">
+    <span class="edot" style="background:${t.dot}"></span>
+    <div class="ebody"><div class="emain">${main}${stmp}</div><div class="emeta">${meta||'—'}</div></div>
+    <span class="edur">${fmtDur(e.dur)}</span>
+    ${editable?`<button class="ico-btn" onclick="toggleEdit(${e.id})">✏</button><button class="ico-btn del" onclick="delEntry(${e.id})">✕</button>`:''}
+  </div>${editPan}</div>`;
+}
+
+function dayStats(list){
+  const w=list.filter(e=>e.type!=='pause').reduce((a,e)=>a+e.dur,0);
+  const p=list.filter(e=>e.type==='pause').reduce((a,e)=>a+e.dur,0);
+  return{work:w,pause:p,net:Math.max(0,w-p)};
+}
+function tlHTML(list){
+  if(!list.length)return'';
+  const tl=list.map(e=>({from:toMins(e.from),to:toMins(e.to),type:e.type}));
+  const mn=Math.min(...tl.map(x=>x.from)),mx=Math.max(...tl.map(x=>x.to)),sp=mx-mn||1;
+  const segs=tl.map(x=>`<div class="tl-seg" style="width:${Math.max(2,Math.round((x.to-x.from)/sp*100))}%;background:${T[x.type].dot}"></div>`).join('');
+  const used=[...new Set(list.map(e=>e.type))];
+  const leg=used.map(k=>`<div class="tl-li"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${T[k].dot}"></span>${T[k].label}</div>`).join('');
+  return`<div class="tl-bar">${segs}</div><div class="tl-leg">${leg}</div>`;
+}
+function expBtns(scope,key){
+  return`<div class="expbar">
+    <button class="btn-out" onclick="doCSV('${scope}','${key}')"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="11" height="11" rx="2"/><path d="M3.5 6.5h6M3.5 4h6M3.5 9h4"/></svg>CSV</button>
+    <button class="btn-out" onclick="doPrint('${scope}','${key}')"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="1" width="9" height="5" rx="1"/><path d="M2 6H1a1 1 0 00-1 1v4h13V7a1 1 0 00-1-1H11"/><rect x="3" y="8" width="7" height="4" rx="1"/></svg>Drucken</button>
+  </div>`;
+}
+
+function showPanel(id,el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');el.classList.add('active');
+  if(id==='tag')renderDay();if(id==='monat')renderMonth();if(id==='liste')renderList();
+}
+
+function renderDay(){
+  const d=document.getElementById('ov-date').value;const list=entries.filter(e=>e.date===d);
+  const el=document.getElementById('day-content');
+  if(!list.length){el.innerHTML='<p class="empty">Keine Einträge für diesen Tag</p>';return;}
+  const s=dayStats(list);
+  el.innerHTML=`<div class="sgrid"><div class="scard"><div class="slbl">Brutto</div><div class="sval">${fmtDur(s.work)}</div><div class="ssub">Arbeitszeit</div></div><div class="scard"><div class="slbl"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#6b6860"></span>&nbsp;Pause</div><div class="sval">${fmtDur(s.pause)}</div></div><div class="scard"><div class="slbl">Netto</div><div class="sval">${fmtDur(s.net)}</div><div class="ssub">effektiv</div></div></div>
+  <div class="card"><div class="card-ttl">Zeitstrahl</div>${tlHTML(list)}</div>${expBtns('tag',d)}
+  <div class="sec-hd">Einträge</div>${list.map(e=>eHTML(e,false)).join('')}`;
+}
+
+function updateMTitle(){document.getElementById('mtitle').textContent=curMonth.toLocaleDateString('de-CH',{month:'long',year:'numeric'});}
+function chMonth(dir){curMonth=new Date(curMonth.getFullYear(),curMonth.getMonth()+dir,1);updateMTitle();renderMonth();}
+
+function renderMonth(){
+  const y=curMonth.getFullYear(),mo=curMonth.getMonth();
+  const prefix=`${y}-${String(mo+1).padStart(2,'0')}`;
+  const list=entries.filter(e=>e.date.startsWith(prefix));
+  const el=document.getElementById('month-content');
+  if(!list.length){el.innerHTML='<p class="empty">Keine Einträge in diesem Monat</p>';return;}
+  const tw=list.filter(e=>e.type!=='pause').reduce((a,e)=>a+e.dur,0);
+  const tp=list.filter(e=>e.type==='pause').reduce((a,e)=>a+e.dur,0);
+  const tn=Math.max(0,tw-tp);
+  const byType={};list.filter(e=>e.type!=='pause').forEach(e=>{byType[e.type]=(byType[e.type]||0)+e.dur;});
+  const mb=Math.max(...Object.values(byType),1);
+  const bars=Object.entries(byType).map(([k,v])=>`<div class="brow"><span class="blbl">${T[k].label}</span><div class="btrack"><div class="bfill" style="width:${Math.round(v/mb*100)}%;background:${T[k].dot}"></div></div><span class="bval">${fmtDur(v)}</span></div>`).join('');
+  const days={};list.forEach(e=>{days[e.date]=days[e.date]||[];days[e.date].push(e);});
+  const dkeys=Object.keys(days).sort();
+  const dblocks=dkeys.map(d=>{const dl=days[d];const s=dayStats(dl);return`<div class="dgrp"><div class="dhdr"><span class="dlbl">${fmtDateS(d)}</span><span class="dnet">${fmtDur(s.net)} netto</span></div>${dl.map(e=>eHTML(e,false)).join('')}</div>`;}).join('');
+  el.innerHTML=`<div class="sgrid"><div class="scard"><div class="slbl">Brutto</div><div class="sval">${fmtDur(tw)}</div><div class="ssub">${dkeys.length} Tage</div></div><div class="scard"><div class="slbl"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#6b6860"></span>&nbsp;Pause</div><div class="sval">${fmtDur(tp)}</div></div><div class="scard"><div class="slbl">Netto</div><div class="sval">${fmtDur(tn)}</div><div class="ssub">effektiv</div></div></div>
+  <div class="card"><div class="card-ttl">Tätigkeiten</div>${bars}</div>${expBtns('monat',prefix)}<div class="sec-hd">Tage</div>${dblocks}`;
+}
+
+function renderFChips(){
+  const c=document.getElementById('fchips');
+  const all=`<button class="fchip${listFilter==='all'?' fc-all':''}" onclick="setLF('all')">Alle</button>`;
+  const tc=Object.entries(T).map(([k,v])=>`<button class="fchip${listFilter===k?' fc-on-'+k:''}" onclick="setLF('${k}')">${v.label}</button>`).join('');
+  c.innerHTML=all+tc;
+}
+function setLF(f){listFilter=f;renderFChips();renderList();}
+
+function renderList(){
+  const q=(document.getElementById('lsearch')?.value||'').toLowerCase();
+  let list=[...entries];
+  if(listFilter!=='all')list=list.filter(e=>e.type===listFilter);
+  if(q)list=list.filter(e=>[e.date,e.client,e.loc,e.note,T[e.type].label].join(' ').toLowerCase().includes(q));
+  const tbody=document.getElementById('ltbody');const empty=document.getElementById('lempty');
+  document.getElementById('lcnt').textContent=list.length+' Eintrag'+(list.length!==1?'e':'');
+  if(!list.length){tbody.innerHTML='';empty.style.display='';return;}
+  empty.style.display='none';
+  tbody.innerHTML=list.map(e=>{
+    const t=T[e.type];
+    const badge=`<span class="tbadge" style="background:${t.bg};color:${t.dot};border:1px solid ${t.bd}"><span style="width:6px;height:6px;border-radius:50%;background:${t.dot};display:inline-block;flex-shrink:0"></span>${t.label}</span>`;
+    const stmp=e.stamped?'<span style="font-size:10px;color:var(--text3);margin-left:3px">⏱</span>':'';
+    const isOpen=editId===e.id;
+    const typeOpts=Object.entries(T).map(([k,v])=>`<option value="${k}"${k===e.type?' selected':''}>${v.label}</option>`).join('');
+    const eRow=isOpen?`<tr style="background:var(--surface2)"><td colspan="9" style="padding:13px">
+      <div style="display:grid;grid-template-columns:auto 1fr 1fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end">
+        <div><div class="fl">Typ</div><select id="etype-${e.id}" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:13px;color:var(--text)">${typeOpts}</select></div>
+        <div><div class="fl">Datum</div><input type="date" id="edate-${e.id}" value="${e.date}"/></div>
+        <div><div class="fl">Von</div><input type="time" id="efrom-${e.id}" value="${e.from}"/></div>
+        <div><div class="fl">Bis</div><input type="time" id="eto-${e.id}" value="${e.to}"/></div>
+        <div><div class="fl">Kunde</div><input type="text" id="eclient-${e.id}" value="${e.client}" placeholder="—"/></div>
+        <div><div class="fl">Ort</div><input type="text" id="eloc-${e.id}" value="${e.loc}" placeholder="—"/></div>
+        <div><div class="fl">Notiz</div><input type="text" id="enote-${e.id}" value="${e.note}" placeholder="—"/></div>
+        <div style="display:flex;gap:6px;padding-bottom:1px"><button class="btn-save" onclick="saveEdit(${e.id})">OK</button><button class="btn-cancel" onclick="cancelEdit()">✕</button></div>
+      </div></td></tr>`:'';
+    return`<tr><td class="mono">${fmtDate(e.date)}</td><td>${badge}${stmp}</td><td class="mono">${e.from}</td><td class="mono">${e.to}</td><td class="mono">${fmtDur(e.dur)}</td><td>${e.client||'—'}</td><td>${e.loc||'—'}</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.note||'—'}</td><td style="white-space:nowrap"><button class="ico-btn" onclick="toggleEdit(${e.id})">✏</button><button class="ico-btn del" onclick="delEntry(${e.id})">✕</button></td></tr>${eRow}`;
+  }).join('');
+}
+
+function getExpList(scope,key){if(scope==='tag')return entries.filter(e=>e.date===key);if(scope==='monat')return entries.filter(e=>e.date.startsWith(key));return entries;}
+function doCSV(scope,key){
+  const list=getExpList(scope,key);if(!list.length){alert('Keine Einträge vorhanden.');return;}
+  const hdr='Datum;Typ;Von;Bis;Dauer (min);Dauer;Kunde;Ort;Notiz;Gestempelt';
+  const rows=list.map(e=>[e.date,T[e.type].label,e.from,e.to,e.dur,fmtDur(e.dur),e.client,e.loc,e.note,e.stamped?'Ja':'Nein'].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(';'));
+  const csv='\uFEFF'+[hdr,...rows].join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=`arbeitszeit${key?'_'+key:''}.csv`;a.click();URL.revokeObjectURL(url);
+}
+function doPrint(scope,key){
+  const list=getExpList(scope,key);if(!list.length){alert('Keine Einträge vorhanden.');return;}
+  let title='Alle Einträge';
+  if(scope==='tag')title=fmtDateL(key);
+  if(scope==='monat')title=new Date(key+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'});
+  const s=dayStats(list);
+  const rows=list.map(e=>`<tr><td>${fmtDate(e.date)}</td><td>${T[e.type].label}</td><td>${e.from}–${e.to}</td><td>${fmtDur(e.dur)}</td><td>${e.client}</td><td>${e.loc}</td><td>${e.note}</td><td>${e.stamped?'⏱':''}</td></tr>`).join('');
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Arbeitszeit</title><style>body{font-family:Arial,sans-serif;padding:2rem;font-size:12px}h2{margin-bottom:1rem;font-size:17px}.sum{display:flex;gap:2rem;margin-bottom:1.5rem;border:1px solid #ddd;border-radius:8px;padding:1rem}.sv{font-size:18px;font-weight:700}.sl{font-size:10px;color:#666;margin-bottom:2px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f5f5f5;font-size:10px;text-transform:uppercase}tr:nth-child(even){background:#fafafa}</style></head><body>
+  <h2>Arbeitszeit – ${title}</h2><div class="sum"><div><div class="sl">Brutto</div><div class="sv">${fmtDur(s.work)}</div></div><div><div class="sl">Pause</div><div class="sv">${fmtDur(s.pause)}</div></div><div><div class="sl">Netto</div><div class="sv">${fmtDur(s.net)}</div></div></div>
+  <table><thead><tr><th>Datum</th><th>Typ</th><th>Zeit</th><th>Dauer</th><th>Kunde</th><th>Ort</th><th>Notiz</th><th>⏱</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+  const w=window.open('','_blank');w.document.write(html);w.document.close();setTimeout(()=>w.print(),400);
+}
+</script>
+</body>
+</html>
